@@ -13,6 +13,7 @@ import {
   cplStatusColor,
   timeAgo,
   formatCurrency,
+  formatDate,
   localToday,
   daysUntil,
   daysSince,
@@ -61,13 +62,15 @@ interface Props {
   onUpdated?: () => void
   /** Most-urgent unpaid payment surfaced on the card (amount + plan + timing). */
   paymentDue?: PaymentDueInfo | null
+  /** Next scheduled payment (today or later) — shown next to "Last contact". */
+  nextPayment?: { dueDate: string; amount: number } | null
   /** Multi-select mode: show a checkbox instead of navigating on the whole card. */
   selectable?: boolean
   selected?: boolean
   onToggleSelect?: (id: string) => void
 }
 
-export function CallQueueCard({ client, onUpdated, paymentDue, selectable, selected, onToggleSelect }: Props) {
+export function CallQueueCard({ client, onUpdated, paymentDue, nextPayment, selectable, selected, onToggleSelect }: Props) {
   const router = useRouter()
   const [logOpen, setLogOpen] = useState(false)
   const [expanded, setExpanded] = useState(false)
@@ -234,6 +237,17 @@ export function CallQueueCard({ client, onUpdated, paymentDue, selectable, selec
           {client.last_contact_date && (
             <span>Last contact: <span className="text-foreground/70">{timeAgo(client.last_contact_date)}</span></span>
           )}
+          {nextPayment && (() => {
+            const d = daysUntil(nextPayment.dueDate)
+            const when = d === 0 ? 'today' : d === 1 ? 'tomorrow' : d != null && d > 0 ? `in ${d}d` : formatDate(nextPayment.dueDate)
+            return (
+              <span>
+                Next payment:{' '}
+                <span className="text-foreground/70">{formatCurrency(nextPayment.amount)} · {formatDate(nextPayment.dueDate)}</span>
+                <span className="text-muted-foreground/60"> ({when})</span>
+              </span>
+            )
+          })()}
           {client.last_client_sentiment && (
             <span className={sentimentColor(client.last_client_sentiment)}>
               {sentimentEmoji(client.last_client_sentiment)} {client.last_client_sentiment}

@@ -483,6 +483,7 @@ const BILLING_PLANS: { value: string; label: string; payment_type: PaymentType; 
   { value: 'quarterly', label: 'Quarterly — 3-Month PIF', payment_type: 'retainer_quarterly', frequency: 'quarterly' },
   { value: 'biweekly',  label: 'Bi-weekly Retainer',      payment_type: 'retainer_biweekly',  frequency: 'biweekly' },
   { value: 'weekly',    label: 'Weekly Retainer',         payment_type: 'retainer_weekly',    frequency: 'weekly' },
+  { value: 'rev_share', label: 'Rev-Share (Monthly)',     payment_type: 'rev_share',          frequency: 'monthly' },
   { value: 'one_time',  label: 'One-Time',                payment_type: 'one_time',           frequency: 'one_time' },
 ]
 
@@ -492,7 +493,7 @@ function AddScheduleDialog({ open, onClose, clientId, clientName, onSaved }: {
   const [saving, setSaving] = useState(false)
   const [form, setForm] = useState({
     billing: 'monthly',
-    amount: '', start_date: '', end_date: '', notes: '',
+    amount: '', rev_share_percent: '', start_date: '', end_date: '', notes: '',
   })
 
   function set(field: string, value: string) { setForm((f) => ({ ...f, [field]: value })) }
@@ -510,6 +511,7 @@ function AddScheduleDialog({ open, onClose, clientId, clientName, onSaved }: {
           payment_type: plan.payment_type,
           frequency: plan.frequency,
           amount: Number(form.amount),
+          rev_share_percent: plan.payment_type === 'rev_share' && form.rev_share_percent !== '' ? Number(form.rev_share_percent) : null,
           start_date: form.start_date,
           end_date: form.end_date || undefined,
           notes: form.notes,
@@ -548,6 +550,17 @@ function AddScheduleDialog({ open, onClose, clientId, clientName, onSaved }: {
               <input type="date" value={form.start_date} onChange={(e) => set('start_date', e.target.value)} className={fieldClass} />
             </div>
           </div>
+          {form.billing === 'rev_share' && (
+            <div>
+              <label className={labelClass}>Rev-Share %</label>
+              <div className="relative">
+                <input type="number" step="0.01" min="0" max="100" value={form.rev_share_percent}
+                  onChange={(e) => set('rev_share_percent', e.target.value)} placeholder="15" className={fieldClass + ' pr-8'} />
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">%</span>
+              </div>
+              <p className="text-xs text-muted-foreground mt-1">The revenue-share rate for each invoice. Amount above is the dollars billed per period.</p>
+            </div>
+          )}
           <div>
             <label className={labelClass}>End Date <span className="text-muted-foreground/40 font-normal normal-case tracking-normal">(optional)</span></label>
             <input type="date" value={form.end_date} onChange={(e) => set('end_date', e.target.value)} className={fieldClass} />

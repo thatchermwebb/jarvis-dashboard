@@ -57,6 +57,7 @@ export async function POST(req: NextRequest) {
       label: body.label,
       payment_type: body.payment_type,
       amount: body.amount,
+      rev_share_percent: body.rev_share_percent ?? null,
       frequency: body.frequency,
       start_date: body.start_date,
       end_date: body.end_date || null,
@@ -78,6 +79,7 @@ export async function POST(req: NextRequest) {
     schedule_id: schedule.id,
     payment_type: body.payment_type,
     amount: body.amount,
+    rev_share_percent: body.rev_share_percent ?? null,
     due_date: format(d, 'yyyy-MM-dd'),
     status: d < today ? 'overdue' : 'pending',
   }))

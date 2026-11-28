@@ -540,6 +540,7 @@ function CallsPageInner() {
   // overdue) vs the earliest overdue unpaid payment — two separate columns.
   const [upcomingPay, setUpcomingPay] = useState<Record<string, { dueDate: string; amount: number }>>({})
   const [overduePay, setOverduePay] = useState<Record<string, { dueDate: string; amount: number }>>({})
+  const [nextPay, setNextPay] = useState<Record<string, { dueDate: string; amount: number }>>({})
   // Collapsed board columns.
   const [collapsedCols, setCollapsedCols] = useState<Set<string>>(new Set())
 
@@ -560,11 +561,17 @@ function CallsPageInner() {
     const in7 = offsetStr(7) // board "upcoming payments this week" window
     const upc: Record<string, { dueDate: string; amount: number }> = {}
     const over: Record<string, { dueDate: string; amount: number }> = {}
+    const next: Record<string, { dueDate: string; amount: number }> = {}
     const flags: Record<string, PaymentDueInfo> = {}
     const rank: Record<PaymentDueFlag, number> = { overdue: 4, today: 3, tomorrow: 2, soon: 1 }
     for (const p of (Array.isArray(payments) ? payments : [])) {
       if (!p.client_id || !p.due_date) continue
       if (!['pending', 'overdue'].includes(p.status)) continue // unpaid only
+      // Next scheduled payment (today or later), regardless of urgency window — shown on every card.
+      if (p.due_date >= t) {
+        const n = next[p.client_id]
+        if (!n || p.due_date < n.dueDate) next[p.client_id] = { dueDate: p.due_date, amount: Number(p.amount) || 0 }
+      }
       // Board payment buckets: overdue (past due / flagged) vs upcoming (due today..+7).
       if (p.status === 'overdue' || p.due_date < t) {
         const o = over[p.client_id]
@@ -592,6 +599,7 @@ function CallsPageInner() {
     setPaymentFlags(flags)
     setUpcomingPay(upc)
     setOverduePay(over)
+    setNextPay(next)
 
     // Recompute each client's priority with real billing urgency folded in, so
     // the bin sort surfaces payment-due clients first.
@@ -1081,6 +1089,7 @@ function CallsPageInner() {
                 client={c}
                 onUpdated={loadQueue}
                 paymentDue={paymentFlags[c.id] ?? null}
+                nextPayment={nextPay[c.id] ?? null}
                 selectable={selectMode}
                 selected={selectedIds.has(c.id)}
                 onToggleSelect={toggleSelect}
@@ -1101,7 +1110,7 @@ function CallsPageInner() {
               {showBooked && (
                 <div className="space-y-3 mt-3">
                   {bookedClients.map(c => (
-                    <CallQueueCard key={c.id} client={c} onUpdated={loadQueue} paymentDue={paymentFlags[c.id] ?? null} />
+                    <CallQueueCard key={c.id} client={c} onUpdated={loadQueue} paymentDue={paymentFlags[c.id] ?? null} nextPayment={nextPay[c.id] ?? null} />
                   ))}
                 </div>
               )}
