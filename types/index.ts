@@ -131,6 +131,8 @@ export interface Client {
   payment_frequency?: string
   payment_status?: PaymentStatus
   deal_notes?: string
+  /** Intro-call discovery worksheet (Connection / Situation / Problem / Solution). Keyed by field id. */
+  discovery_profile?: Record<string, string> | null
   advertised_package?: string
   /** Prospect Tier (1=bought-in, 2=unsure, 3=uncertain) — sales qualification. */
   prospect_tier?: number | null

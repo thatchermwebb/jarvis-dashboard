@@ -21,6 +21,7 @@ import { AdSetupDialog } from '@/components/ad-production/AdSetupDialog'
 import { ScheduleCallDialog } from '@/components/clients/ScheduleCallDialog'
 import { ContractDialog } from '@/components/clients/ContractDialog'
 import { PaymentPanel } from '@/components/payments/PaymentPanel'
+import { DiscoveryProfilePanel } from '@/components/clients/DiscoveryProfilePanel'
 import { BriefGenerator } from '@/components/briefs/BriefGenerator'
 import { JARVISPanel } from '@/components/assistant/JARVISPanel'
 import { StartFulfillmentModal } from '@/components/delivery/StartFulfillmentModal'
@@ -30,7 +31,7 @@ import {
   cplStatusColor, timeAgo, formatDate, formatCurrency, urgencyColor,
   daysUntil, localToday, daysSince,
 } from '@/lib/utils'
-import { getTrialHealthLabel, getChurnRiskLabel, calculatePriorityScore, getScoreBreakdown, priorityBin, binLabel, type PaymentDueState } from '@/lib/scoring'
+import { getTrialHealthLabel } from '@/lib/scoring'
 import { PACKAGE_OPTIONS, packageOption } from '@/lib/packages'
 import { RichText } from '@/components/ui/rich-text'
 import { useIsMobile } from '@/hooks/useIsMobile'
@@ -1291,9 +1292,9 @@ export default function ClientWarRoom() {
             <Tabs id="client-tabs" value={activeTab} onValueChange={setActiveTab}>
               <TabsList className="bg-secondary/50 border border-border h-11 gap-1 px-1">
                 <TabsTrigger value="history" className="text-sm px-5 h-9">History</TabsTrigger>
+                <TabsTrigger value="profile" className="text-sm px-5 h-9">Profile</TabsTrigger>
                 {!hidePayments && <TabsTrigger value="payments" className="text-sm px-5 h-9">Payments</TabsTrigger>}
                 {!hideMoney && <TabsTrigger value="ads" className="text-sm px-5 h-9">Ad Spend</TabsTrigger>}
-                <TabsTrigger value="risk" className="text-sm px-5 h-9">Risk & Scores</TabsTrigger>
               </TabsList>
 
               <TabsContent value="history" className="mt-3 space-y-2">
@@ -1364,6 +1365,10 @@ export default function ClientWarRoom() {
                 )}
               </TabsContent>
 
+              <TabsContent value="profile" className="mt-3">
+                <DiscoveryProfilePanel client={client} onSaved={(updated) => setClient(updated)} readOnly={readOnly} />
+              </TabsContent>
+
               {!hidePayments && (
                 <TabsContent value="payments" className="mt-3">
                   <PaymentPanel clientId={client.id} clientName={client.name} clientStage={client.stage} />
@@ -1419,90 +1424,6 @@ export default function ClientWarRoom() {
                 </TabsContent>
               )}
 
-              <TabsContent value="risk" className="mt-3 space-y-3">
-                {/* Priority Score breakdown */}
-                {(() => {
-                  // Fold real billing urgency in from the Next Payment.
-                  const pd: PaymentDueState = nextPayment ? (() => {
-                    const d = daysUntil(nextPayment.due_date)
-                    if (nextPayment.status === 'overdue' || (d !== null && d < 0)) return 'overdue'
-                    if (d === 0) return 'today'
-                    if (d !== null && d <= 5) return 'soon'
-                    return null
-                  })() : null
-                  const score = calculatePriorityScore(client, pd)
-                  const factors = getScoreBreakdown(client, pd)
-                  const bin = priorityBin(client)
-                  const maxPoints = Math.max(...factors.map(f => f.points), 1)
-                  return (
-                    <div className="bg-card border border-border rounded-xl p-4 space-y-4">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <div className="text-[10px] text-muted-foreground uppercase tracking-wider mb-0.5 flex items-center gap-1.5">
-                            Priority
-                            <span className="px-1.5 py-0.5 rounded bg-secondary/60 text-[9px] font-semibold tracking-normal normal-case text-foreground/70">{binLabel(bin)}</span>
-                          </div>
-                          <div className={cn(
-                            'text-3xl font-bold',
-                            score >= 600 ? 'text-red-400' : score >= 300 ? 'text-orange-400' : score >= 100 ? 'text-amber-400' : 'text-muted-foreground'
-                          )}>{score}</div>
-                        </div>
-                        <div className="text-right">
-                          <div className="text-[10px] text-muted-foreground uppercase tracking-wider mb-0.5">Urgency</div>
-                          <div className={cn('text-sm font-medium capitalize',
-                            client.urgency_level === 'critical' ? 'text-red-400' :
-                            client.urgency_level === 'high' ? 'text-orange-400' : 'text-muted-foreground'
-                          )}>
-                            {client.urgency_level ?? 'low'}
-                          </div>
-                        </div>
-                      </div>
-
-                      {factors.length === 0 ? (
-                        <div className="text-xs text-muted-foreground/50 py-2">No active risk factors.</div>
-                      ) : (
-                        <div className="space-y-2">
-                          <div className="text-[10px] text-muted-foreground uppercase tracking-wider">Contributing factors</div>
-                          {factors.map((f, i) => (
-                            <div key={i} className="flex items-center gap-2.5">
-                              <div className="flex-1 min-w-0">
-                                <div className="flex items-center justify-between mb-0.5">
-                                  <span className="text-xs text-foreground/80 truncate">{f.label}</span>
-                                  <span className="text-[11px] font-mono text-muted-foreground ml-2 flex-shrink-0">+{f.points}</span>
-                                </div>
-                                <div className="h-1 bg-secondary rounded-full overflow-hidden">
-                                  <div
-                                    className={cn('h-full rounded-full transition-all', f.points >= 300 ? 'bg-red-400' : f.points >= 150 ? 'bg-orange-400' : f.points >= 60 ? 'bg-amber-400' : 'bg-muted-foreground/40')}
-                                    style={{ width: `${Math.min(100, (f.points / maxPoints) * 100)}%` }}
-                                  />
-                                </div>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )
-                })()}
-
-                {/* Churn risk score if set */}
-                {(client.churn_risk_score != null || client.risk_reason || client.save_action) && (
-                  <div className="bg-card border border-border rounded-xl p-4 space-y-3">
-                    <div className="text-[10px] text-muted-foreground uppercase tracking-wider">Churn Assessment</div>
-                    {client.churn_risk_score != null && (
-                      <div>
-                        <div className="flex items-center justify-between mb-1">
-                          <span className="text-xs text-muted-foreground">Churn Risk Score</span>
-                          <span className="text-xs font-medium">{getChurnRiskLabel(client.churn_risk_score)} · {client.churn_risk_score}/100</span>
-                        </div>
-                        <Progress value={client.churn_risk_score} className="h-1.5" />
-                      </div>
-                    )}
-                    {client.risk_reason && <Field label="Risk Reason" value={client.risk_reason} />}
-                    {client.save_action && <Field label="Save Action" value={client.save_action} />}
-                  </div>
-                )}
-              </TabsContent>
             </Tabs>
           </div>
         </div>

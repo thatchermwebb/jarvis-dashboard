@@ -1,11 +1,11 @@
 'use client'
 
-import { useEffect, useState, useMemo } from 'react'
+import { useEffect, useState, useMemo, useRef } from 'react'
 import {
   LineChart, Line, BarChart, Bar, XAxis, YAxis, Tooltip,
   ResponsiveContainer, CartesianGrid,
 } from 'recharts'
-import { X, ExternalLink } from 'lucide-react'
+import { X, ExternalLink, Users, ChevronDown, Check } from 'lucide-react'
 import { formatCurrency, parseLocalDate } from '@/lib/utils'
 import Link from 'next/link'
 import { ReportsAnalyst } from '@/components/reports/ReportsAnalyst'
@@ -25,7 +25,17 @@ interface Client {
   created_at: string
   signed_at?: string
   churned_at?: string | null
+  affiliate_id?: string | null
 }
+
+interface AffiliateOpt {
+  id: string
+  name: string
+  initials?: string
+}
+
+/** Sentinel key for clients with no affiliate assigned. */
+const NO_AFFILIATE = '__none__'
 
 interface Payment {
   id: string
@@ -187,29 +197,140 @@ function DrillDownPanel({
   )
 }
 
+// ─── Affiliate filter dropdown ─────────────────────────────────────────────────
+
+function AffiliateFilter({ affiliates, excluded, onChange, includeNone }: {
+  affiliates: AffiliateOpt[]
+  excluded: Set<string>
+  onChange: (next: Set<string>) => void
+  includeNone: boolean
+}) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    function handler(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener('mousedown', handler)
+    return () => document.removeEventListener('mousedown', handler)
+  }, [open])
+
+  const options = [
+    ...affiliates.map(a => ({ key: a.id, label: a.name })),
+    ...(includeNone ? [{ key: NO_AFFILIATE, label: 'No affiliate' }] : []),
+  ]
+  const total = options.length
+  const shown = total - options.filter(o => excluded.has(o.key)).length
+  const active = excluded.size > 0
+
+  const toggle = (key: string) => {
+    const next = new Set(excluded)
+    if (next.has(key)) next.delete(key); else next.add(key)
+    onChange(next)
+  }
+  const label = !active
+    ? 'All affiliates'
+    : shown === 0
+      ? 'No affiliates'
+      : `${shown} of ${total} affiliates`
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen(o => !o)}
+        title="Filter by affiliate"
+        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border bg-card transition-colors ${
+          active ? 'border-primary/40 text-primary' : 'border-border text-muted-foreground hover:text-foreground'
+        }`}
+      >
+        <Users className="w-3.5 h-3.5" />
+        <span>{label}</span>
+        <ChevronDown className="w-3 h-3" />
+      </button>
+      {open && (
+        <div className="absolute right-0 top-full mt-1 z-30 w-56 bg-card border border-border rounded-xl shadow-xl overflow-hidden py-1">
+          <div className="flex items-center justify-between px-3 py-1.5 border-b border-border/40">
+            <button type="button" onClick={() => onChange(new Set())} className="text-[11px] font-medium text-primary hover:underline">Select all</button>
+            <button type="button" onClick={() => onChange(new Set(options.map(o => o.key)))} className="text-[11px] font-medium text-muted-foreground hover:text-foreground">Clear all</button>
+          </div>
+          <div className="max-h-72 overflow-y-auto">
+            {options.length === 0 && <div className="px-3 py-3 text-xs text-muted-foreground/60 text-center">No affiliates</div>}
+            {options.map(o => {
+              const checked = !excluded.has(o.key)
+              return (
+                <button
+                  key={o.key}
+                  type="button"
+                  onClick={() => toggle(o.key)}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 text-left text-sm hover:bg-secondary/40 transition-colors"
+                >
+                  <span className={`w-4 h-4 rounded border flex items-center justify-center flex-shrink-0 ${
+                    checked ? 'bg-primary border-primary text-primary-foreground' : 'border-border'
+                  }`}>
+                    {checked && <Check className="w-3 h-3" />}
+                  </span>
+                  <span className={o.key === NO_AFFILIATE ? 'text-muted-foreground italic' : ''}>{o.label}</span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function ReportsPage() {
-  const [clients, setClients] = useState<Client[]>([])
-  const [payments, setPayments] = useState<Payment[]>([])
+  const [allClients, setAllClients] = useState<Client[]>([])
+  const [allPayments, setAllPayments] = useState<Payment[]>([])
+  const [affiliates, setAffiliates] = useState<AffiliateOpt[]>([])
+  // Excluded affiliate keys (affiliate id, or NO_AFFILIATE). Empty = everyone shown.
+  const [excludedAff, setExcludedAff] = useState<Set<string>>(new Set())
   const [range, setRange] = useState<Range>('30d')
   const [loading, setLoading] = useState(true)
   const [drillDown, setDrillDown] = useState<DrillDown | null>(null)
 
   useEffect(() => {
     async function load() {
-      const [cRes, pRes] = await Promise.all([
+      const [cRes, pRes, aRes] = await Promise.all([
         fetch('/api/clients'),
         fetch('/api/payments'),
+        fetch('/api/affiliates'),
       ])
       const cData = await cRes.json()
       const pData = await pRes.json()
-      setClients(Array.isArray(cData) ? cData : (cData.clients ?? []))
-      setPayments(Array.isArray(pData) ? pData : (pData.payments ?? []))
+      const aData = await aRes.json().catch(() => [])
+      setAllClients(Array.isArray(cData) ? cData : (cData.clients ?? []))
+      setAllPayments(Array.isArray(pData) ? pData : (pData.payments ?? []))
+      setAffiliates(Array.isArray(aData) ? aData : [])
       setLoading(false)
     }
     load()
   }, [])
+
+  // Affiliate filter — exclude unchecked affiliates from every metric on the page.
+  // Payments inherit their client's affiliate (via client_id); orphan payments stay in.
+  const clientAff = useMemo(() => {
+    const m: Record<string, string> = {}
+    for (const c of allClients) m[c.id] = c.affiliate_id ?? NO_AFFILIATE
+    return m
+  }, [allClients])
+
+  const clients = useMemo(
+    () => (excludedAff.size === 0 ? allClients : allClients.filter(c => !excludedAff.has(c.affiliate_id ?? NO_AFFILIATE))),
+    [allClients, excludedAff],
+  )
+  const payments = useMemo(
+    () => (excludedAff.size === 0 ? allPayments : allPayments.filter(p => {
+      const key = p.client_id ? clientAff[p.client_id] : undefined
+      return key === undefined ? true : !excludedAff.has(key) // keep orphan payments
+    })),
+    [allPayments, excludedAff, clientAff],
+  )
 
   // Custom range (from–to). Empty = unbounded on that side.
   const [customStart, setCustomStart] = useState<string>('')
@@ -487,6 +608,14 @@ export default function ReportsPage() {
           <p className="text-sm text-muted-foreground mt-0.5">Revenue, deal flow, and churn tracking</p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
+          {affiliates.length > 0 && (
+            <AffiliateFilter
+              affiliates={affiliates}
+              excluded={excludedAff}
+              onChange={setExcludedAff}
+              includeNone={allClients.some(c => !c.affiliate_id)}
+            />
+          )}
           <div className="flex items-center gap-1 bg-card border border-border rounded-xl p-1">
             {RANGE_OPTIONS.map(opt => (
               <button
