@@ -83,6 +83,20 @@ function matchesStatus(stage: string, selected: StatusKey[]): boolean {
   return selected.length === 0 || selected.some(k => STATUS_GROUPS[k].has(stage))
 }
 
+// ─── Call-list ownership ────────────────────────────────────────────────────────
+// Who owns a client's calls by default. Flags are explicit overrides; absent
+// those, ACTIVE clients route to Trepp and everyone else (trials, onboarding,
+// completed trials, and all other stages) routes to Diego. Tagging
+// `trepp_needed` throws any client (e.g. a trial) onto Trepp's list regardless
+// of stage; `thatcher_needed` sends it to Thatcher and wins over everything.
+const ACTIVE_STAGES = new Set(['active_client', 'won_back'])
+type CallOwner = 'diego' | 'thatcher' | 'trepp'
+function callOwner(c: Client): CallOwner {
+  if (c.thatcher_needed) return 'thatcher'
+  if (c.trepp_needed || c.va_needed) return 'trepp'
+  return ACTIVE_STAGES.has(c.stage) ? 'trepp' : 'diego'
+}
+
 // Persist the picked statuses so the filter survives reloads / navigation.
 const STATUS_FILTER_KEY = 'cza-calls-status-filter'
 function loadStatusFilter(): StatusKey[] {
@@ -668,13 +682,13 @@ function CallsPageInner() {
         break
     }
 
-    // Owner filter — whose call is it
+    // Owner filter — whose call is it (active→Trepp, else→Diego, flags override)
     if (ownerFilter === 'mine') {
-      filtered = filtered.filter(c => !c.thatcher_needed && !c.trepp_needed && !c.va_needed)
+      filtered = filtered.filter(c => callOwner(c) === 'diego')
     } else if (ownerFilter === 'thatcher') {
-      filtered = filtered.filter(c => c.thatcher_needed)
+      filtered = filtered.filter(c => callOwner(c) === 'thatcher')
     } else if (ownerFilter === 'trepp') {
-      filtered = filtered.filter(c => c.trepp_needed || c.va_needed)
+      filtered = filtered.filter(c => callOwner(c) === 'trepp')
     }
 
     if (sortMode === 'due_date') {
@@ -708,9 +722,9 @@ function CallsPageInner() {
   // same way), regardless of follow-up date — a flat "deferred" list.
   const binClients = useCallback((flag: 'callback' | 'stalled_onboarding' | 'follow_up') => {
     let filtered = allClients.filter(c => c[flag] && !c.close_call_booked && c.stage !== 'do_not_contact' && matchesStatus(c.stage, statusFilter))
-    if (ownerFilter === 'mine') filtered = filtered.filter(c => !c.thatcher_needed && !c.trepp_needed && !c.va_needed)
-    else if (ownerFilter === 'thatcher') filtered = filtered.filter(c => c.thatcher_needed)
-    else if (ownerFilter === 'trepp') filtered = filtered.filter(c => c.trepp_needed || c.va_needed)
+    if (ownerFilter === 'mine') filtered = filtered.filter(c => callOwner(c) === 'diego')
+    else if (ownerFilter === 'thatcher') filtered = filtered.filter(c => callOwner(c) === 'thatcher')
+    else if (ownerFilter === 'trepp') filtered = filtered.filter(c => callOwner(c) === 'trepp')
     return [...filtered].sort((a, b) => {
       const byBin = binRank(priorityBin(b)) - binRank(priorityBin(a))
       if (byBin !== 0) return byBin
@@ -724,9 +738,9 @@ function CallsPageInner() {
   // ── Board view: one client per column, most-important column wins (left→right).
   const boardColumns = useMemo(() => {
     let pool = allClients.filter(c => !c.close_call_booked)
-    if (ownerFilter === 'mine') pool = pool.filter(c => !c.thatcher_needed && !c.trepp_needed && !c.va_needed)
-    else if (ownerFilter === 'thatcher') pool = pool.filter(c => c.thatcher_needed)
-    else if (ownerFilter === 'trepp') pool = pool.filter(c => c.trepp_needed || c.va_needed)
+    if (ownerFilter === 'mine') pool = pool.filter(c => callOwner(c) === 'diego')
+    else if (ownerFilter === 'thatcher') pool = pool.filter(c => callOwner(c) === 'thatcher')
+    else if (ownerFilter === 'trepp') pool = pool.filter(c => callOwner(c) === 'trepp')
 
     const g: Record<string, Client[]> = { upcoming: [], churn: [], onboarding: [], trials: [], active: [], pif: [], overdue: [] }
     const TRIAL = new Set(['free_trial', 'free_trial_pending'])
