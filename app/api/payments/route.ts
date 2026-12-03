@@ -18,19 +18,35 @@ export async function GET(req: NextRequest) {
     ? 'client:clients!inner(id, name, business_name, affiliate_id, affiliate:affiliates(id, name, initials))'
     : 'client:clients(id, name, business_name, affiliate_id, affiliate:affiliates(id, name, initials))'
 
-  let query = supabase
-    .from('payments')
-    .select(`*, ${clientJoin}`)
-    .order('due_date', { ascending: true })
+  // PostgREST caps every response at ~1000 rows. With thousands of recurring
+  // retainer invoices, a single unpaginated query silently drops the tail —
+  // and because we order by due_date ascending, the rows that vanish are the
+  // FUTURE-dated ones, so the calendar/list/table go blank partway through the
+  // upcoming months. Page through with .range() until every row is fetched.
+  // (Secondary sort on id keeps paging deterministic across due_date ties.)
+  const PAGE = 1000
+  type Row = Record<string, unknown>
+  const all: Row[] = []
+  for (let from = 0; ; from += PAGE) {
+    let query = supabase
+      .from('payments')
+      .select(`*, ${clientJoin}`)
+      .order('due_date', { ascending: true })
+      .order('id', { ascending: true })
+      .range(from, from + PAGE - 1)
 
-  if (scope) query = query.eq('client.affiliate_id', scope)
+    if (scope) query = query.eq('client.affiliate_id', scope)
+    if (clientId) query = query.eq('client_id', clientId)
+    if (status) query = query.eq('status', status)
 
-  if (clientId) query = query.eq('client_id', clientId)
-  if (status) query = query.eq('status', status)
+    const { data, error } = await query
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
-  const { data, error } = await query
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-  return NextResponse.json(data ?? [])
+    const page = (data ?? []) as Row[]
+    all.push(...page)
+    if (page.length < PAGE) break // last page reached
+  }
+  return NextResponse.json(all)
 }
 
 export async function POST(req: NextRequest) {

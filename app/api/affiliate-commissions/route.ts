@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { getServerUser, getAffiliateScope, callerIsAdmin } from '@/lib/auth-server'
 import { currentMrr, isMrrActive } from '@/lib/analytics'
-import { COMMISSION_START, NON_COMMISSIONABLE, COMMISSION_EXCLUDED_AFFILIATES } from '@/lib/commissions'
+import { COMMISSION_START, NON_COMMISSIONABLE, COMMISSION_EXCLUDED_AFFILIATES, CLIENT_PAID_STATUSES } from '@/lib/commissions'
 import type { CommissionLine, CommissionStatus } from '@/types'
 
 function todayStr() {
@@ -65,12 +65,19 @@ export async function GET(req: NextRequest) {
     : []
   const payouts = new Map(payoutsData.map(p => [p.payment_id, p]))
 
-  const today = todayStr()
   const lines: CommissionLine[] = payments
     .filter(p => !NON_COMMISSIONABLE.has(p.status))
     .map(p => {
       const payout = payouts.get(p.id)
-      const status: CommissionStatus = payout ? 'paid' : p.due_date >= today ? 'open' : 'overdue'
+      // A commission is only owed once the client's invoice is COLLECTED. So:
+      //  • paid    → the affiliate has already been paid their cut (payout row)
+      //  • overdue → invoice collected, affiliate not yet paid → owed to them now
+      //  • open    → invoice not yet collected (pending/overdue invoice) →
+      //              projected only; nothing is owed until the money lands.
+      // (An uncollected invoice never counts as an overdue commission, even if
+      //  its own due date has passed.)
+      const collected = CLIENT_PAID_STATUSES.has(p.status)
+      const status: CommissionStatus = payout ? 'paid' : collected ? 'overdue' : 'open'
       return {
         payment_id: p.id,
         client_id: p.client_id,

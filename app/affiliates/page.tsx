@@ -7,6 +7,7 @@ import {
   Trophy, TrendingUp, Users, Pencil, Check, X, Wallet, Handshake,
 } from 'lucide-react'
 import { cn, formatCurrency, localToday } from '@/lib/utils'
+import { CLIENT_PAID_STATUSES } from '@/lib/commissions'
 import { useAuth } from '@/contexts/AuthContext'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { toast } from 'sonner'
@@ -109,7 +110,7 @@ export default function AffiliatesPage() {
     setData(prev => prev && ({
       ...prev,
       lines: prev.lines.map(x => x.payment_id === l.payment_id
-        ? { ...x, status: nextPaid ? 'paid' : (x.due_date >= localToday() ? 'open' : 'overdue'), commission_paid_date: nextPaid ? localToday() : null }
+        ? { ...x, status: nextPaid ? 'paid' : (CLIENT_PAID_STATUSES.has(x.payment_status) ? 'overdue' : 'open'), commission_paid_date: nextPaid ? localToday() : null }
         : x),
     }))
     const res = await fetch('/api/affiliate-commissions', {
