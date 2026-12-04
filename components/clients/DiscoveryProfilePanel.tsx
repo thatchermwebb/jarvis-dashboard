@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Check, Loader2, Heart, Search, AlertTriangle, Target, TrendingUp } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -94,6 +94,26 @@ const CALLS: Call[] = [
 
 const ALL_FIELD_IDS = CALLS.flatMap(c => c.sections.flatMap(s => s.fields.map(f => f.id)))
 
+// Textarea that grows to fit its content (no inner scrollbar) and never shrinks
+// below `minRows`. Re-measures whenever the value changes — including the first
+// render, so pre-filled answers open at full height.
+function AutoTextarea({ value, minRows, className, ...rest }: {
+  value: string
+  minRows: number
+  className?: string
+} & Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, 'value' | 'rows'>) {
+  const ref = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    // px padding (py-2 = 8px top + 8px bottom) + ~20px per line of text-sm.
+    const minH = 16 + minRows * 20
+    el.style.height = 'auto'
+    el.style.height = `${Math.max(el.scrollHeight, minH)}px`
+  }, [value, minRows])
+  return <textarea ref={ref} value={value} rows={minRows} className={className} {...rest} />
+}
+
 export function DiscoveryProfilePanel({ client, onSaved, readOnly }: {
   client: Client
   onSaved?: (updated: Client) => void
@@ -136,7 +156,7 @@ export function DiscoveryProfilePanel({ client, onSaved, readOnly }: {
     }
   }
 
-  const inputClass = 'w-full rounded-lg bg-secondary/40 border border-border/50 px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/40 outline-none focus:border-primary/40 resize-y disabled:opacity-60'
+  const inputClass = 'w-full rounded-lg bg-secondary/40 border border-border/50 px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/40 outline-none focus:border-primary/40 resize-none overflow-hidden disabled:opacity-60'
 
   return (
     <div className="space-y-4">
@@ -187,12 +207,12 @@ export function DiscoveryProfilePanel({ client, onSaved, readOnly }: {
                   <div key={field.id}>
                     <label className="text-xs font-medium text-foreground/80 block mb-1">{field.label}</label>
                     {field.hint && <div className="text-[11px] text-muted-foreground/60 mb-1">{field.hint}</div>}
-                    <textarea
+                    <AutoTextarea
                       value={draft[field.id] ?? ''}
                       onChange={e => set(field.id, e.target.value)}
                       onBlur={save}
                       disabled={readOnly}
-                      rows={field.rows ?? 2}
+                      minRows={field.rows ?? 2}
                       placeholder="…"
                       className={inputClass}
                     />

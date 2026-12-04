@@ -28,7 +28,7 @@ import { StartFulfillmentModal } from '@/components/delivery/StartFulfillmentMod
 import { AuthorBadge } from '@/components/ui/author-badge'
 import {
   cn, stageLabel, stageColor, sentimentEmoji, sentimentColor,
-  cplStatusColor, timeAgo, formatDate, formatCurrency, urgencyColor,
+  cplStatusColor, timeAgo, formatDate, formatDateTime, formatCurrency, urgencyColor,
   daysUntil, localToday, daysSince,
 } from '@/lib/utils'
 import { getTrialHealthLabel } from '@/lib/scoring'
@@ -1359,6 +1359,7 @@ export default function ClientWarRoom() {
                         {log.promises_made && (
                           <div className="text-xs text-amber-400 mt-0.5">Promise: {log.promises_made}</div>
                         )}
+                        <div className="text-[10px] text-muted-foreground/40 mt-2">{formatDateTime(log.created_at)}</div>
                       </div>
                     ))}
                   </div>

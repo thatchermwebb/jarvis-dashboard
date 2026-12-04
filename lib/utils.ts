@@ -82,6 +82,16 @@ export function formatDate(date?: string): string {
   }
 }
 
+/** Exact date + time, e.g. "Dec 4, 2026 · 2:45 PM". For subtle log timestamps. */
+export function formatDateTime(date?: string): string {
+  if (!date) return '—'
+  try {
+    return format(parseISO(date), 'MMM d, yyyy · h:mm a')
+  } catch {
+    return '—'
+  }
+}
+
 export function formatCurrency(amount?: number): string {
   if (amount == null) return '—'
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(amount)
