@@ -84,7 +84,7 @@ const CLIENT_FIELDS = new Set([
   'ai_status','avg_ai_response_time','phone_numbers_collected','vehicle_info_collected',
   'area_collected','conversations_needing_human','missed_conversations','booking_rate',
   'crm_issue','churn_risk_score','risk_reason','save_action','thatcher_needed',
-  'va_needed','trepp_needed','payment_issue','urgency_level','slack_thread','google_drive_folder',
+  'va_needed','trepp_needed','diego_needed','payment_issue','urgency_level','slack_thread','google_drive_folder',
   'advertised_package','affiliate_id','growth_stage',
   'contract_status','contract_start','contract_end',
   'contract_payment_count','contract_total_value',

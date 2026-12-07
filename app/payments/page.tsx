@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import {
   Plus, ChevronLeft, ChevronRight, Calendar, List,
   Pencil, Trash2, CheckCircle, Repeat, Table2, X, ChevronDown, ChevronUp,
@@ -379,7 +380,6 @@ export default function PaymentsPage() {
           onEdit={openEdit}
           onMarkPaid={markPaid}
           onDayClick={date => openAdd(date)}
-          onClientClick={id => router.push(`/clients/${id}`)}
         />
       )}
 
@@ -858,7 +858,7 @@ function SpreadsheetView({
 const DAY_NAMES = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat']
 
 function CalendarView({
-  payments, month, onMonthChange, onEdit, onMarkPaid, onDayClick, onClientClick,
+  payments, month, onMonthChange, onEdit, onMarkPaid, onDayClick,
 }: {
   payments: Payment[]
   month: { year: number; month: number }
@@ -866,7 +866,6 @@ function CalendarView({
   onEdit: (p: Payment) => void
   onMarkPaid: (p: Payment) => void
   onDayClick: (date: string) => void
-  onClientClick?: (id: string) => void
 }) {
   const { year, month: mo } = month
   const today = new Date(); today.setHours(0,0,0,0)
@@ -936,16 +935,17 @@ function CalendarView({
                         <div key={p.id} className={cn('rounded-lg px-3 py-2.5 border', st.calBg)} onClick={() => onEdit(p)}>
                           <div className="flex items-center justify-between gap-2">
                             <span className="flex items-center gap-1.5 min-w-0">
-                              <button
-                                className="text-sm font-semibold text-foreground hover:text-primary transition-colors truncate text-left"
-                                onClick={e => {
-                                  e.stopPropagation()
-                                  const clientId = (p.client as any)?.id
-                                  if (clientId && onClientClick) onClientClick(clientId)
-                                }}
-                              >
-                                {clientName}
-                              </button>
+                              {(p.client as any)?.id ? (
+                                <Link
+                                  href={`/clients/${(p.client as any).id}`}
+                                  className="text-sm font-semibold text-foreground hover:text-primary transition-colors truncate text-left"
+                                  onClick={e => e.stopPropagation()}
+                                >
+                                  {clientName}
+                                </Link>
+                              ) : (
+                                <span className="text-sm font-semibold text-foreground truncate text-left">{clientName}</span>
+                              )}
                               <AffiliateChip payment={p} size="xs" />
                             </span>
                             <span className="text-sm font-bold tabular-nums flex-shrink-0">{formatCurrency(p.amount)}</span>
@@ -1043,16 +1043,17 @@ function CalendarView({
                       {/* Client + amount row */}
                       <div className="flex items-center justify-between gap-1 mb-1">
                         <span className="flex items-center gap-1 min-w-0">
-                          <button
-                            className="text-xs font-semibold text-foreground hover:text-primary transition-colors truncate text-left"
-                            onClick={e => {
-                              e.stopPropagation()
-                              const clientId = (p.client as any)?.id
-                              if (clientId && onClientClick) onClientClick(clientId)
-                            }}
-                          >
-                            {clientName}
-                          </button>
+                          {(p.client as any)?.id ? (
+                            <Link
+                              href={`/clients/${(p.client as any).id}`}
+                              className="text-xs font-semibold text-foreground hover:text-primary transition-colors truncate text-left"
+                              onClick={e => e.stopPropagation()}
+                            >
+                              {clientName}
+                            </Link>
+                          ) : (
+                            <span className="text-xs font-semibold text-foreground truncate text-left">{clientName}</span>
+                          )}
                           <AffiliateChip payment={p} size="xs" />
                         </span>
                         <span className="text-xs font-bold tabular-nums flex-shrink-0">{formatCurrency(p.amount)}</span>

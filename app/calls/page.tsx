@@ -86,12 +86,14 @@ function matchesStatus(stage: string, selected: StatusKey[]): boolean {
 // ─── Call-list ownership ────────────────────────────────────────────────────────
 // Who owns a client's calls by default. Flags are explicit overrides; absent
 // those, ACTIVE clients route to Trepp and everyone else (trials, onboarding,
-// completed trials, and all other stages) routes to Diego. Tagging
-// `trepp_needed` throws any client (e.g. a trial) onto Trepp's list regardless
-// of stage; `thatcher_needed` sends it to Thatcher and wins over everything.
+// completed trials, and all other stages) routes to Diego. Overrides, highest
+// priority first: `diego_needed` pulls any client (even an active one) onto
+// Diego's list regardless of stage; `thatcher_needed` sends it to Thatcher;
+// `trepp_needed`/`va_needed` throws any client (e.g. a trial) onto Trepp's list.
 const ACTIVE_STAGES = new Set(['active_client', 'won_back'])
 type CallOwner = 'diego' | 'thatcher' | 'trepp'
 function callOwner(c: Client): CallOwner {
+  if (c.diego_needed) return 'diego'
   if (c.thatcher_needed) return 'thatcher'
   if (c.trepp_needed || c.va_needed) return 'trepp'
   return ACTIVE_STAGES.has(c.stage) ? 'trepp' : 'diego'
@@ -796,7 +798,7 @@ function CallsPageInner() {
     setSelectMode(false)
     clearSelection()
   }
-  async function bulkAssign(field: 'thatcher_needed' | 'trepp_needed' | 'va_needed') {
+  async function bulkAssign(field: 'thatcher_needed' | 'trepp_needed' | 'va_needed' | 'diego_needed') {
     if (selectedIds.size === 0) return
     setBulkUpdating(true)
     const ids = [...selectedIds]
@@ -811,7 +813,7 @@ function CallsPageInner() {
         )
       )
       const ok = results.filter(Boolean).length
-      const labelMap = { thatcher_needed: 'Thatcher', trepp_needed: 'Trepp', va_needed: 'Coaching' }
+      const labelMap = { thatcher_needed: 'Thatcher', trepp_needed: 'Trepp', va_needed: 'Coaching', diego_needed: 'Diego' }
       toast.success(`Assigned ${ok} to ${labelMap[field]}`)
       exitSelectMode()
       await loadQueue()
@@ -1051,6 +1053,8 @@ function CallsPageInner() {
               )}
               <div className="ml-auto flex items-center gap-2">
                 <span className="text-xs text-muted-foreground hidden sm:inline">Assign:</span>
+                <button disabled={selectedIds.size === 0 || bulkUpdating} onClick={() => bulkAssign('diego_needed')}
+                  className="px-3 py-1.5 rounded-lg text-xs font-medium border border-teal-500/40 bg-teal-500/10 text-teal-300 disabled:opacity-40 hover:bg-teal-500/20">Diego</button>
                 <button disabled={selectedIds.size === 0 || bulkUpdating} onClick={() => bulkAssign('thatcher_needed')}
                   className="px-3 py-1.5 rounded-lg text-xs font-medium border border-amber-500/40 bg-amber-500/10 text-amber-300 disabled:opacity-40 hover:bg-amber-500/20">Thatcher</button>
                 <button disabled={selectedIds.size === 0 || bulkUpdating} onClick={() => bulkAssign('trepp_needed')}

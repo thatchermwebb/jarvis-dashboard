@@ -210,6 +210,8 @@ export interface Client {
   thatcher_needed?: boolean
   va_needed?: boolean
   trepp_needed?: boolean
+  /** Pulls this client onto Diego's call list regardless of stage (overrides the active→Trepp default). */
+  diego_needed?: boolean
   payment_issue?: boolean
   /** Moves this call into the separate "Call Backs" bin on the Calls queue. */
   callback?: boolean

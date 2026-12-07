@@ -564,6 +564,13 @@ export default function ClientWarRoom() {
             🔧 Trepp Needed
           </button>
           <button
+            onClick={() => quickUpdate({ diego_needed: !client.diego_needed })}
+            className={cn('text-xs px-3 py-1.5 rounded-full border transition-all', client.diego_needed ? 'bg-teal-500/20 border-teal-500/30 text-teal-300' : 'border-border text-muted-foreground hover:border-teal-500/30 hover:text-teal-300')}
+            disabled={updating}
+          >
+            📞 Diego Needed
+          </button>
+          <button
             onClick={() => quickUpdate(client.follow_up
               ? { follow_up: false, follow_up_since: null } as Partial<Client>
               : { follow_up: true, follow_up_since: localToday() })}

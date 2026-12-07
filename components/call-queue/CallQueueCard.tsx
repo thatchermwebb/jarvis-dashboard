@@ -301,6 +301,18 @@ export function CallQueueCard({ client, onUpdated, paymentDue, nextPayment, sele
             Log Call
           </button>
           <button
+            onClick={() => quickAction({ diego_needed: !client.diego_needed })}
+            disabled={updating}
+            className={cn(
+              'px-3 py-1.5 rounded-lg text-sm transition-colors border',
+              client.diego_needed
+                ? 'border-teal-500/40 bg-teal-500/10 text-teal-300'
+                : 'border-border/60 text-muted-foreground hover:text-foreground hover:border-border'
+            )}
+          >
+            Diego
+          </button>
+          <button
             onClick={() => quickAction({ thatcher_needed: !client.thatcher_needed })}
             disabled={updating}
             className={cn(
