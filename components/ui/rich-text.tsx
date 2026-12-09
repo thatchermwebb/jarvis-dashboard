@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { userColor } from '@/lib/auth'
+import { cn } from '@/lib/utils'
 
 // Minimal rich text used by call/contact notes: bold / italic / underline,
 // @-mentions, and inline images. Notes are authored in a contentEditable field
@@ -13,6 +14,29 @@ import { userColor } from '@/lib/auth'
 // <img src="<url>"> and only a safe src survives sanitizing.
 
 const ALLOWED_TAGS = new Set(['b', 'strong', 'i', 'em', 'u', 'br', 'div', 'p', 'span', 'ul', 'ol', 'li', 'img'])
+
+// Inline formatting that pasted content (e.g. bold labels from a doc) carries as
+// style attributes rather than semantic tags. We keep only these properties so
+// bold/italic/underline survive, while dropping everything else (colors, fonts,
+// backgrounds, url()/expression() — any exfil or layout-hijack vector).
+const STYLE_ALLOW = /^(font-weight|font-style|text-decoration|text-decoration-line)$/
+
+/** Return a sanitized `style` value with only safe formatting declarations, or ''. */
+function safeStyle(attrs: string): string {
+  const m = /\bstyle\s*=\s*"([^"]*)"/i.exec(attrs) || /\bstyle\s*=\s*'([^']*)'/i.exec(attrs)
+  if (!m) return ''
+  const keep: string[] = []
+  for (const decl of m[1].split(';')) {
+    const idx = decl.indexOf(':')
+    if (idx < 0) continue
+    const prop = decl.slice(0, idx).trim().toLowerCase()
+    const val = decl.slice(idx + 1).trim()
+    if (!STYLE_ALLOW.test(prop)) continue
+    if (val.length > 40 || /[<>"'`\\(){}@]|url|expression|javascript/i.test(val)) continue
+    keep.push(`${prop}:${val}`)
+  }
+  return keep.join(';')
+}
 
 /** Keep only a safe image src: our https storage URLs, root-relative paths, or
  *  inline data:image. Blocks javascript:, protocol-relative //host, etc. */
@@ -37,11 +61,14 @@ export function sanitizeRichText(html: string): string {
       const src = safeImgSrc(attrs || '')
       return src ? `<img src="${src}">` : ''
     }
-    if (t === 'span' && !close) {
+    if (close) return `</${t}>`
+    if (t === 'span') {
       const m = /data-mention\s*=\s*"([a-z0-9_-]+)"/i.exec(attrs || '')
       if (m) return `<span data-mention="${m[1].toLowerCase()}">`
     }
-    return `<${close}${t}>`
+    // Preserve only safe inline formatting (bold/italic/underline from pasted HTML).
+    const style = safeStyle(attrs || '')
+    return style ? `<${t} style="${style}">` : `<${t}>`
   })
   return s
 }
@@ -88,7 +115,17 @@ export function RichText({ html, className }: { html?: string | null; className?
 
   return (
     <>
-      <div className={className} onClick={onClick} dangerouslySetInnerHTML={{ __html: out }} />
+      <div
+        className={cn(
+          // Restore list markers/indentation (Tailwind preflight strips them) and
+          // basic emphasis, so pasted bullets + bold render like they did while editing.
+          '[&_ul]:list-disc [&_ul]:pl-5 [&_ul]:my-1 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:my-1',
+          '[&_li]:my-0.5 [&_p]:my-1 [&_b]:font-semibold [&_strong]:font-semibold [&_u]:underline [&_i]:italic [&_em]:italic',
+          className,
+        )}
+        onClick={onClick}
+        dangerouslySetInnerHTML={{ __html: out }}
+      />
       {zoom && typeof document !== 'undefined' && createPortal(
         <div
           onClick={() => setZoom(null)}
