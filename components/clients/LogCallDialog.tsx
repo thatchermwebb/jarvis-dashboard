@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { toast } from 'sonner'
 import { Search, X, ChevronDown, GripVertical, Plus, Bold, Italic, Underline, Image as ImageIcon, Loader2 } from 'lucide-react'
-import { richTextToPlain } from '@/components/ui/rich-text'
+import { richTextToPlain, RICH_TEXT_CLASS } from '@/components/ui/rich-text'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -323,6 +323,100 @@ function RichTextField({ value, onChange, placeholder, className }: {
     el.focus()
   }
 
+  // ── Markdown input rules (Notion-style) ─────────────────────────────────────
+  // Text of the current line up to the caret, flattening whatever block wrappers
+  // contentEditable produced (div/p/li/h*) into newlines so we can read "## ".
+  function lineBeforeCaret(): string | null {
+    const sel = window.getSelection()
+    const el = ref.current
+    if (!sel || !sel.isCollapsed || sel.rangeCount === 0 || !el || !el.contains(sel.focusNode)) return null
+    const pre = sel.getRangeAt(0).cloneRange()
+    pre.setStart(el, 0)
+    const tmp = document.createElement('div')
+    tmp.appendChild(pre.cloneContents())
+    const flattened = tmp.innerHTML
+      .replace(/<br[^>]*>/gi, '\n')
+      .replace(/<\/(div|p|li|h[1-6]|blockquote|pre)>/gi, '\n')
+    const dec = document.createElement('textarea')
+    dec.innerHTML = flattened.replace(/<[^>]+>/g, '')
+    const parts = dec.value.split('\n')
+    return parts[parts.length - 1]
+  }
+
+  // Delete n chars immediately before the caret (the consumed markdown token).
+  function deleteBeforeCaret(n: number) {
+    const sel = window.getSelection()
+    if (!sel || !sel.isCollapsed) return
+    const node = sel.focusNode
+    const off = sel.focusOffset
+    if (!node || node.nodeType !== Node.TEXT_NODE || off < n) return
+    const r = document.createRange()
+    r.setStart(node, off - n); r.setEnd(node, off)
+    r.deleteContents()
+    const c = document.createRange()
+    c.setStart(node, off - n); c.collapse(true)
+    sel.removeAllRanges(); sel.addRange(c)
+  }
+
+  // Wrap a just-closed inline span at the caret: **bold** *italic* `code`.
+  function applyInlineRule(): boolean {
+    const sel = window.getSelection()
+    if (!sel || !sel.isCollapsed) return false
+    const node = sel.focusNode
+    if (!node || node.nodeType !== Node.TEXT_NODE) return false
+    const off = sel.focusOffset
+    const before = (node.textContent ?? '').slice(0, off)
+    const tries: { re: RegExp; tag: string; d: number }[] = [
+      { re: /`([^`]+)`$/, tag: 'code', d: 1 },
+      { re: /\*\*([^*]+)\*\*$/, tag: 'strong', d: 2 },
+      { re: /__([^_]+)__$/, tag: 'strong', d: 2 },
+      { re: /\*([^*\s][^*]*)\*$/, tag: 'em', d: 1 },
+      { re: /_([^_\s][^_]*)_$/, tag: 'em', d: 1 },
+    ]
+    for (const t of tries) {
+      const m = t.re.exec(before)
+      if (!m) continue
+      const content = m[1]
+      const spanLen = content.length + t.d * 2
+      const r = document.createRange()
+      r.setStart(node as Text, off - spanLen); r.setEnd(node as Text, off)
+      r.deleteContents()
+      const elTag = document.createElement(t.tag)
+      elTag.textContent = content
+      r.insertNode(elTag)
+      const after = document.createRange()
+      after.setStartAfter(elTag); after.collapse(true)
+      sel.removeAllRanges(); sel.addRange(after)
+      return true
+    }
+    return false
+  }
+
+  // Line-start token → block, on space: #/##/### , - / * , 1. , >
+  function applyBlockRule(): boolean {
+    const line = lineBeforeCaret()
+    if (line == null) return false
+    const token = line.replace(/^\s+/, '')
+    if (!/^(#{1,3}|[-*]|>|\d+\.)$/.test(token)) return false
+    deleteBeforeCaret(token.length)
+    if (token[0] === '#') document.execCommand('formatBlock', false, 'H' + token.length)
+    else if (token === '-' || token === '*') document.execCommand('insertUnorderedList')
+    else if (token === '>') document.execCommand('formatBlock', false, 'BLOCKQUOTE')
+    else document.execCommand('insertOrderedList')
+    return true
+  }
+
+  // A lone --- / *** / ___ line → horizontal divider, on Enter.
+  function applyDividerRule(): boolean {
+    const line = lineBeforeCaret()
+    if (line == null) return false
+    const t = line.trim()
+    if (!/^(-{3,}|\*{3,}|_{3,})$/.test(t)) return false
+    deleteBeforeCaret(t.length)
+    document.execCommand('insertHorizontalRule')
+    return true
+  }
+
   function onKeyDown(e: React.KeyboardEvent) {
     if (mention && matches.length) {
       if (e.key === 'ArrowDown') { e.preventDefault(); setMentionIdx(i => (i + 1) % matches.length); return }
@@ -333,7 +427,28 @@ function RichTextField({ value, onChange, placeholder, className }: {
     if (e.metaKey || e.ctrlKey) {
       const k = e.key.toLowerCase()
       const cmd = k === 'b' ? 'bold' : k === 'i' ? 'italic' : k === 'u' ? 'underline' : null
-      if (cmd) { e.preventDefault(); apply(cmd) }
+      if (cmd) { e.preventDefault(); apply(cmd); return }
+    }
+    // Markdown shortcuts — inline + block on space, divider on Enter.
+    if (e.key === ' ' && !e.altKey) {
+      if (applyInlineRule()) {
+        e.preventDefault()
+        document.execCommand('insertText', false, ' ')
+        onChange(ref.current?.innerHTML ?? '')
+        return
+      }
+      if (applyBlockRule()) {
+        e.preventDefault()
+        onChange(ref.current?.innerHTML ?? '')
+        return
+      }
+    }
+    if (e.key === 'Enter' && !e.shiftKey && !e.metaKey && !e.ctrlKey) {
+      if (applyDividerRule()) {
+        e.preventDefault()
+        onChange(ref.current?.innerHTML ?? '')
+        return
+      }
     }
   }
 
@@ -395,7 +510,9 @@ function RichTextField({ value, onChange, placeholder, className }: {
           onDrop={onDrop}
           onDragOver={e => { if (e.dataTransfer?.types?.includes('Files')) e.preventDefault() }}
           className={cn(
-            'bg-secondary/50 border border-border/50 rounded-xl px-3 py-2.5 text-sm leading-relaxed overflow-y-auto focus:outline-none focus:border-primary/50 [&_b]:font-semibold [&_strong]:font-semibold [&_u]:underline [&_i]:italic [&_img]:max-w-[240px] [&_img]:max-h-[220px] [&_img]:rounded-lg [&_img]:my-1.5 [&_img]:border [&_img]:border-border/40',
+            'bg-secondary/50 border border-border/50 rounded-xl px-3 py-2.5 text-sm leading-relaxed overflow-y-auto focus:outline-none focus:border-primary/50',
+            RICH_TEXT_CLASS,
+            '[&_img]:max-w-[240px] [&_img]:max-h-[220px] [&_img]:rounded-lg [&_img]:my-1.5 [&_img]:border [&_img]:border-border/40',
             className,
           )}
         />

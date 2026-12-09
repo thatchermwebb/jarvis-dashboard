@@ -13,7 +13,25 @@ import { cn } from '@/lib/utils'
 // user at render time, never trusted from storage. Images are stored as
 // <img src="<url>"> and only a safe src survives sanitizing.
 
-const ALLOWED_TAGS = new Set(['b', 'strong', 'i', 'em', 'u', 'br', 'div', 'p', 'span', 'ul', 'ol', 'li', 'img'])
+const ALLOWED_TAGS = new Set([
+  'b', 'strong', 'i', 'em', 'u', 'br', 'div', 'p', 'span', 'ul', 'ol', 'li', 'img',
+  // Markdown block structure (headings / divider / quote / inline code).
+  'h1', 'h2', 'h3', 'hr', 'blockquote', 'code', 'pre',
+])
+
+// Shared display styling for rendered notes — applied both to the read-only
+// <RichText> and the editable field, so what you type matches what's saved.
+// Restores list markers/indent + heading/quote/divider/code styling that the
+// Tailwind preflight reset would otherwise strip.
+export const RICH_TEXT_CLASS = [
+  '[&_ul]:list-disc [&_ul]:pl-5 [&_ul]:my-1 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:my-1 [&_li]:my-0.5 [&_p]:my-1',
+  '[&_b]:font-semibold [&_strong]:font-semibold [&_u]:underline [&_i]:italic [&_em]:italic',
+  '[&_h1]:text-lg [&_h1]:font-bold [&_h1]:mt-2.5 [&_h1]:mb-1 [&_h2]:text-base [&_h2]:font-bold [&_h2]:mt-2 [&_h2]:mb-1',
+  '[&_h3]:text-sm [&_h3]:font-semibold [&_h3]:mt-1.5 [&_h3]:mb-0.5',
+  '[&_hr]:my-2.5 [&_hr]:border-0 [&_hr]:border-t [&_hr]:border-border',
+  '[&_blockquote]:border-l-2 [&_blockquote]:border-primary/40 [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground [&_blockquote]:my-1',
+  '[&_code]:bg-secondary/80 [&_code]:px-1 [&_code]:py-0.5 [&_code]:rounded [&_code]:text-[0.85em] [&_code]:font-mono',
+].join(' ')
 
 // Inline formatting that pasted content (e.g. bold labels from a doc) carries as
 // style attributes rather than semantic tags. We keep only these properties so
@@ -56,6 +74,7 @@ export function sanitizeRichText(html: string): string {
     const t = tag.toLowerCase()
     if (!ALLOWED_TAGS.has(t)) return ''
     if (t === 'br') return '<br>'
+    if (t === 'hr') return '<hr>'
     if (t === 'img') {
       if (close) return ''
       const src = safeImgSrc(attrs || '')
@@ -116,13 +135,7 @@ export function RichText({ html, className }: { html?: string | null; className?
   return (
     <>
       <div
-        className={cn(
-          // Restore list markers/indentation (Tailwind preflight strips them) and
-          // basic emphasis, so pasted bullets + bold render like they did while editing.
-          '[&_ul]:list-disc [&_ul]:pl-5 [&_ul]:my-1 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:my-1',
-          '[&_li]:my-0.5 [&_p]:my-1 [&_b]:font-semibold [&_strong]:font-semibold [&_u]:underline [&_i]:italic [&_em]:italic',
-          className,
-        )}
+        className={cn(RICH_TEXT_CLASS, className)}
         onClick={onClick}
         dangerouslySetInnerHTML={{ __html: out }}
       />

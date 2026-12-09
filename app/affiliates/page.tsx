@@ -324,7 +324,16 @@ function CommissionList({ lines, onToggle, onClient, upcoming, onUpcomingChange,
   const groups: { status: CommissionStatus; items: CommissionLine[] }[] = (['overdue', 'open', 'paid'] as CommissionStatus[])
     .map(status => {
       let items = lines.filter(l => l.status === status)
-      if (status === 'open') items = items.filter(l => matchUpcoming(l.due_date, upcoming, today))
+      if (status === 'open') {
+        // An "open" commission is a projection on an invoice not yet collected.
+        // Once that invoice is itself overdue (past its due date, or flagged
+        // 'overdue'), it's no longer a clean upcoming projection — drop it from
+        // Open. It reappears as an Overdue commission only once the money lands.
+        items = items.filter(l =>
+          matchUpcoming(l.due_date, upcoming, today) &&
+          l.payment_status !== 'overdue' &&
+          l.due_date >= today)
+      }
       return {
         status,
         items: items.sort((a, b) =>
