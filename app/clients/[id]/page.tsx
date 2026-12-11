@@ -137,6 +137,11 @@ const STAGE_OPTIONS: { value: import('@/types').ClientStage; label: string; colo
 // Stages where a trial-end date is meaningful.
 const TIMELINE_TRIAL_STAGES = new Set(['free_trial', 'free_trial_pending', 'trial_ending_soon', 'trial_concluded', 'onboarding', 'onboarding_stage_2'])
 
+// Shared Miro sales-call-flow board — same reference flowchart for every client,
+// shown in the "Call Flow" tab. view_only_without_ui gives a clean, pannable
+// board (scroll/drag to move through the long flow; zoom with ⌘/Ctrl + scroll).
+const CALL_FLOW_EMBED = 'https://miro.com/app/live-embed/uXjVGKHhonU=/?embedMode=view_only_without_ui&moveToViewport=10757,10719,1304,6681&embedId=922285881597'
+
 // "Where things stand" as a constellation: each key date is a glowing star on a
 // night-sky panel, wired together in chronological order. No "today" node —
 // everything reads relative to now. Money-blind roles get no payment star.
@@ -1300,6 +1305,7 @@ export default function ClientWarRoom() {
               <TabsList className="bg-secondary/50 border border-border h-11 gap-1 px-1">
                 <TabsTrigger value="history" className="text-sm px-5 h-9">History</TabsTrigger>
                 <TabsTrigger value="profile" className="text-sm px-5 h-9">Profile</TabsTrigger>
+                <TabsTrigger value="callflow" className="text-sm px-5 h-9">Call Flow</TabsTrigger>
                 {!hidePayments && <TabsTrigger value="payments" className="text-sm px-5 h-9">Payments</TabsTrigger>}
                 {!hideMoney && <TabsTrigger value="ads" className="text-sm px-5 h-9">Ad Spend</TabsTrigger>}
               </TabsList>
@@ -1375,6 +1381,32 @@ export default function ClientWarRoom() {
 
               <TabsContent value="profile" className="mt-3">
                 <DiscoveryProfilePanel client={client} onSaved={(updated) => setClient(updated)} readOnly={readOnly} />
+              </TabsContent>
+
+              <TabsContent value="callflow" className="mt-3">
+                <div className="bg-card border border-border rounded-xl overflow-hidden">
+                  <div className="flex items-center justify-between px-4 py-2.5 border-b border-border/60">
+                    <span className="text-xs text-muted-foreground uppercase tracking-wider">Sales Call Flow</span>
+                    <div className="flex items-center gap-3">
+                      <span className="hidden sm:inline text-[10px] text-muted-foreground/50">Drag to pan · ⌘/Ctrl + scroll to zoom</span>
+                      <button
+                        onClick={() => document.getElementById('callflow-frame')?.requestFullscreen?.()}
+                        className="text-xs text-muted-foreground/60 hover:text-primary transition-colors flex items-center gap-1"
+                      >
+                        Full screen <ExternalLink className="w-3 h-3" />
+                      </button>
+                    </div>
+                  </div>
+                  <iframe
+                    id="callflow-frame"
+                    src={CALL_FLOW_EMBED}
+                    title="Sales Call Flow"
+                    className="w-full h-[75vh] bg-white block"
+                    frameBorder={0}
+                    allow="fullscreen; clipboard-read; clipboard-write"
+                    allowFullScreen
+                  />
+                </div>
               </TabsContent>
 
               {!hidePayments && (

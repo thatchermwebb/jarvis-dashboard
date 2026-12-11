@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { getServerUser, getAffiliateScope, callerIsAdmin } from '@/lib/auth-server'
-import { currentMrr, isMrrActive } from '@/lib/analytics'
+import { currentMrr, MRR_STAGES } from '@/lib/analytics'
 import { COMMISSION_START, NON_COMMISSIONABLE, COMMISSION_EXCLUDED_AFFILIATES, CLIENT_PAID_STATUSES } from '@/lib/commissions'
 import type { CommissionLine, CommissionStatus } from '@/types'
 
@@ -99,10 +99,12 @@ export async function GET(req: NextRequest) {
     affiliates: admin ? affiliates : [],
     lines,
     mrr: currentMrr(clients as Parameters<typeof currentMrr>[0]),
-    // Active paying clients — the population behind MRR, not every tagged record
-    // (churned clients, dead trials and old leads keep the affiliate_id but
-    // aren't "their clients" for commission purposes).
-    client_count: (clients as Parameters<typeof isMrrActive>[0][]).filter(isMrrActive).length,
+    // Active client roster — clients currently on a retainer relationship
+    // (active/won-back/overdue/payment-issue/churn-risk), NOT every tagged record
+    // (churned clients, dead trials and old leads keep the affiliate_id). Counted
+    // by stage alone: an active client with a blank retainer still counts as a
+    // client (unlike MRR, which needs the dollar figure to sum).
+    client_count: (clients as { stage: string }[]).filter(c => MRR_STAGES.has(c.stage)).length,
   })
 }
 
