@@ -50,7 +50,7 @@ export function TasksWidget({ tasks }: Props) {
           <div className="flex items-center gap-2 mt-0.5">
             {clientName && (
               <button
-                onClick={() => router.push(`/clients/${task.client_id}`)}
+                onClick={() => router.push(`/clients/${task.client_id}`)} data-href={`/clients/${task.client_id}`}
                 className="text-[10px] text-primary/60 hover:text-primary flex items-center gap-0.5 transition-colors"
               >
                 <ExternalLink className="w-2.5 h-2.5" /> {clientName}

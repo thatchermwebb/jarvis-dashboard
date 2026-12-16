@@ -871,7 +871,7 @@ export default function ClientWarRoom() {
                   <div className="text-[10px] text-muted-foreground uppercase tracking-widest">
                     Ad Reviews{mediaLogs.length > 0 ? ` (${mediaLogs.length})` : ''}
                   </div>
-                  <button onClick={() => router.push(`/media-buying/${client.id}`)} className="text-[10px] text-primary hover:text-primary/80 font-medium">
+                  <button onClick={() => router.push(`/media-buying/${client.id}`)} data-href={`/media-buying/${client.id}`} className="text-[10px] text-primary hover:text-primary/80 font-medium">
                     View all →
                   </button>
                 </div>
@@ -880,6 +880,7 @@ export default function ClientWarRoom() {
                 ) : (
                   <button
                     onClick={() => router.push(`/media-buying/${client.id}`)}
+                    data-href={`/media-buying/${client.id}`}
                     className="w-full text-left bg-secondary/30 rounded-md px-3 py-2 hover:bg-secondary/50 transition-colors"
                   >
                     <div className="text-[11px] text-muted-foreground mb-0.5">

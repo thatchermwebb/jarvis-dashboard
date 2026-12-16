@@ -73,7 +73,7 @@ export function AlertRow({ clients, type }: AlertRowProps) {
         {clients.slice(0, 5).map((c) => (
           <button
             key={c.id}
-            onClick={() => router.push(`/clients/${c.id}`)}
+            onClick={() => router.push(`/clients/${c.id}`)} data-href={`/clients/${c.id}`}
             className="w-full text-left flex items-center justify-between hover:bg-white/5 rounded-lg px-2 py-1.5 transition-colors group"
           >
             <span className="text-sm text-foreground group-hover:text-primary transition-colors">{c.name}</span>

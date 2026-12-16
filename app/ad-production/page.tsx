@@ -394,7 +394,7 @@ function AdminAdProduction() {
                   {/* Client */}
                   <div className="px-4 py-3">
                     <button
-                      onClick={() => ad.client && router.push(`/clients/${ad.client.id}`)}
+                      onClick={() => ad.client && router.push(`/clients/${ad.client.id}`)} data-href={ad.client ? `/clients/${ad.client.id}` : undefined}
                       className="text-sm font-medium hover:text-primary transition-colors text-left truncate block max-w-full"
                     >
                       {ad.client?.name ?? '—'}

@@ -169,7 +169,7 @@ export default function LunaPage() {
                   <tr key={c.id} className="border-b border-border/40 last:border-0 hover:bg-secondary/20 transition-colors">
                     <td className="py-3 pl-5 pr-2 text-muted-foreground/60">{i + 1}</td>
                     <td className="py-3 px-2">
-                      <button onClick={() => router.push(`/clients/${c.id}`)} className="font-medium text-foreground hover:text-purple-300 transition-colors text-left">
+                      <button onClick={() => router.push(`/clients/${c.id}`)} data-href={`/clients/${c.id}`} className="font-medium text-foreground hover:text-purple-300 transition-colors text-left">
                         {c.name?.trim() || '—'}
                       </button>
                     </td>

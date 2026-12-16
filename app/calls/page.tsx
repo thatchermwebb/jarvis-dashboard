@@ -193,7 +193,7 @@ function DayPopup({ day, year, month, clients, onClose }: {
           {clients.map(c => (
             <button
               key={c.id}
-              onClick={() => { router.push(`/clients/${c.id}`); onClose() }}
+              onClick={() => { router.push(`/clients/${c.id}`); onClose() }} data-href={`/clients/${c.id}`}
               className="w-full text-left px-5 py-3.5 hover:bg-secondary/30 transition-colors flex items-center gap-3"
             >
               <span className={cn('w-2 h-2 rounded-full flex-shrink-0', stageDotColor(c.stage))} />
@@ -413,7 +413,7 @@ function BoardColumn({ title, accent, bar, count, collapsed, onToggle, children 
 
 function BoardCard({ client, meta, onClick }: { client: Client; meta: React.ReactNode; onClick: () => void }) {
   return (
-    <button onClick={onClick} className="w-full text-left bg-card border border-border/50 rounded-lg px-3 py-2.5 hover:border-border hover:bg-secondary/20 transition-colors">
+    <button onClick={onClick} data-href={`/clients/${client.id}`} className="w-full text-left bg-card border border-border/50 rounded-lg px-3 py-2.5 hover:border-border hover:bg-secondary/20 transition-colors">
       <div className="font-semibold text-sm text-foreground truncate">{client.name}</div>
       {client.business_name && client.business_name !== client.name && (
         <div className="text-xs text-muted-foreground truncate">{client.business_name}</div>
@@ -859,7 +859,7 @@ function CallsPageInner() {
         <div className="flex items-center gap-2 bg-secondary/40 border border-border/40 rounded-xl px-4 py-2.5 text-sm">
           <span className="text-muted-foreground">Showing history for</span>
           <button
-            onClick={() => router.push(`/clients/${filterClientId}`)}
+            onClick={() => router.push(`/clients/${filterClientId}`)} data-href={`/clients/${filterClientId}`}
             className="font-medium text-primary hover:underline"
           >
             {logs[0]?.client?.name ?? 'client'}
@@ -1263,7 +1263,7 @@ function CallsPageInner() {
                       <div className="flex items-center gap-2 flex-wrap">
                         <button
                           className="font-medium text-sm hover:text-primary transition-colors"
-                          onClick={(e) => { e.stopPropagation(); router.push(`/clients/${log.client_id}`) }}
+                          onClick={(e) => { e.stopPropagation(); router.push(`/clients/${log.client_id}`) }} data-href={`/clients/${log.client_id}`}
                         >
                           {clientName}
                         </button>
@@ -1329,7 +1329,7 @@ function CallsPageInner() {
                             size="sm"
                             variant="ghost"
                             className="h-6 text-xs gap-1 text-muted-foreground"
-                            onClick={() => router.push(`/clients/${log.client_id}`)}
+                            onClick={() => router.push(`/clients/${log.client_id}`)} data-href={`/clients/${log.client_id}`}
                           >
                             <ExternalLink className="w-3 h-3" /> View Client
                           </Button>

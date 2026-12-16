@@ -62,7 +62,7 @@ export function TrialPipelineWidget({ trials }: Props) {
             {sorted.map(client => (
               <button
                 key={client.id}
-                onClick={() => router.push(`/clients/${client.id}`)}
+                onClick={() => router.push(`/clients/${client.id}`)} data-href={`/clients/${client.id}`}
                 className="w-full text-left px-4 py-3 hover:bg-secondary/20 transition-colors"
               >
                 <div className="flex items-start justify-between gap-2">

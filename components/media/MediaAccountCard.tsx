@@ -60,7 +60,7 @@ export function MediaAccountCard({ account: a }: { account: MediaAccountRow }) {
       {/* Main row */}
       <div className="flex items-start gap-6 px-6 py-5">
         <div className="flex-1 min-w-0">
-          <button onClick={open} className="text-lg font-semibold text-foreground hover:text-primary transition-colors text-left">
+          <button onClick={open} data-href={`/media-buying/${a.id}`} className="text-lg font-semibold text-foreground hover:text-primary transition-colors text-left">
             {a.name}
           </button>
           {(a.business_name || a.market_location) && (
@@ -122,7 +122,7 @@ export function MediaAccountCard({ account: a }: { account: MediaAccountRow }) {
             <ExternalLink className="w-3.5 h-3.5" /> Ad account
           </a>
         )}
-        <button onClick={open} className="ml-auto inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground transition-colors">
+        <button onClick={open} data-href={`/media-buying/${a.id}`} className="ml-auto inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground transition-colors">
           View account <ChevronRight className="w-4 h-4" />
         </button>
       </div>

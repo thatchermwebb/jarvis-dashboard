@@ -378,7 +378,7 @@ function CommissionList({ lines, onToggle, onClient, upcoming, onUpcomingChange,
                     {l.status === 'paid' ? <CheckCircle className="w-5 h-5" /> : <Circle className="w-5 h-5" />}
                   </button>
                   <div className="min-w-0 flex-1">
-                    <button onClick={() => onClient(l.client_id)} className="text-sm font-semibold text-foreground hover:text-primary transition-colors truncate block text-left">
+                    <button onClick={() => onClient(l.client_id)} data-href={`/clients/${l.client_id}`} className="text-sm font-semibold text-foreground hover:text-primary transition-colors truncate block text-left">
                       {l.client_name}
                     </button>
                     <div className="text-[11px] text-muted-foreground">

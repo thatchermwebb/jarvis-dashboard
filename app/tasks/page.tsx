@@ -571,7 +571,7 @@ export default function TasksPage() {
                   <div className="flex items-center gap-2 mt-1.5 flex-wrap">
                     {clientName && (
                       <button
-                        onClick={e => { e.stopPropagation(); router.push(`/clients/${task.client_id}`) }}
+                        onClick={e => { e.stopPropagation(); router.push(`/clients/${task.client_id}`) }} data-href={`/clients/${task.client_id}`}
                         className="text-[11px] text-primary/70 hover:text-primary flex items-center gap-1 transition-colors"
                       >
                         <ExternalLink className="w-3 h-3" /> {clientName}

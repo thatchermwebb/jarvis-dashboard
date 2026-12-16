@@ -56,7 +56,7 @@ function ExpandableRow({ text, clients }: { text: string; clients: Client[] }) {
           {clients.map((c) => (
             <button
               key={c.id}
-              onClick={() => router.push(`/clients/${c.id}`)}
+              onClick={() => router.push(`/clients/${c.id}`)} data-href={`/clients/${c.id}`}
               className="block text-left w-full hover:bg-white/3 rounded-lg py-1 -mx-2 px-2 transition-colors"
             >
               <div className="text-sm font-medium text-foreground hover:text-primary transition-colors">

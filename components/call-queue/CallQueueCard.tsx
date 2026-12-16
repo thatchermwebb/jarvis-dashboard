@@ -136,6 +136,7 @@ export function CallQueueCard({ client, onUpdated, paymentDue, nextPayment, sele
           <div className="flex-1 min-w-0">
             <button
               onClick={() => router.push(`/clients/${client.id}`)}
+              data-href={`/clients/${client.id}`}
               className="text-lg font-semibold text-foreground hover:text-primary transition-colors text-left"
             >
               {client.name}
@@ -426,6 +427,7 @@ export function CallQueueCard({ client, onUpdated, paymentDue, nextPayment, sele
           </button>
           <button
             onClick={() => router.push(`/clients/${client.id}`)}
+            data-href={`/clients/${client.id}`}
             className="ml-auto text-xs text-muted-foreground/60 hover:text-muted-foreground transition-colors"
           >
             Details →

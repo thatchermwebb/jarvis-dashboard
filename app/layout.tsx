@@ -4,6 +4,7 @@ import './globals.css'
 import { AuthProvider } from '@/contexts/AuthContext'
 import { AppShell } from '@/components/layout/AppShell'
 import { Toaster } from '@/components/ui/sonner'
+import { OpenInNewTab } from '@/components/util/OpenInNewTab'
 
 const inter = Inter({
   variable: '--font-inter',
@@ -25,6 +26,7 @@ export default function RootLayout({
     <html lang="en" className="dark">
       <body className={`${inter.variable} antialiased bg-background text-foreground`}>
         <AuthProvider>
+          <OpenInNewTab />
           <AppShell>{children}</AppShell>
           <Toaster theme="dark" />
         </AuthProvider>

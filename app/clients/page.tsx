@@ -103,7 +103,7 @@ function ClientRow({ c, onClick, onDelete }: { c: Client; onClick: () => void; o
   const overdue = c.next_followup_date && c.next_followup_date < today
   const dueToday = c.next_followup_date === today
   return (
-    <tr onClick={onClick} className="hover:bg-secondary/30 cursor-pointer transition-colors group">
+    <tr onClick={onClick} data-href={`/clients/${c.id}`} className="hover:bg-secondary/30 cursor-pointer transition-colors group">
       <td className="px-3 py-2.5">
         <div className="flex items-center gap-1.5">
           <span className="font-medium truncate max-w-[130px]">{c.name}</span>
@@ -148,7 +148,7 @@ function ClientCardMobile({ c, onClick, onDelete }: { c: Client; onClick: () => 
   const overdue = c.next_followup_date && c.next_followup_date < today
   const dueToday = c.next_followup_date === today
   return (
-    <div onClick={onClick} className="px-3.5 py-3 active:bg-secondary/30 transition-colors">
+    <div onClick={onClick} data-href={`/clients/${c.id}`} className="px-3.5 py-3 active:bg-secondary/30 transition-colors">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
@@ -203,6 +203,7 @@ function KanbanCard({
       draggable
       onDragStart={e => onDragStart(e, c.id)}
       onClick={onClick}
+      data-href={`/clients/${c.id}`}
       className="bg-card border border-border rounded-lg p-3 cursor-grab active:cursor-grabbing hover:border-primary/40 hover:bg-secondary/20 transition-all space-y-1.5 select-none"
     >
       <div className="flex items-start justify-between gap-1">
@@ -344,7 +345,7 @@ function SpreadsheetRow({ c, onClick }: { c: Client; onClick: () => void }) {
   const tdMuted = cn(tdBase, 'text-muted-foreground')
 
   return (
-    <tr onClick={onClick} className="hover:bg-secondary/30 cursor-pointer transition-colors border-b border-border/50 group">
+    <tr onClick={onClick} data-href={`/clients/${c.id}`} className="hover:bg-secondary/30 cursor-pointer transition-colors border-b border-border/50 group">
       {/* Name — sticky */}
       <td className={cn(tdBase, 'sticky left-0 z-10 bg-card group-hover:bg-secondary/30 font-medium min-w-[140px]')}>
         <div className="flex items-center gap-1.5">
