@@ -57,6 +57,16 @@ function isCloseReady(client: Client): boolean {
   return client.last_client_sentiment === 'close_ready' || (client.trial_health_score ?? 0) >= 80
 }
 
+/** Display-only US phone formatting: always renders as (123) 456-7890 when
+ *  there are 10 digits (a leading country-code 1 is dropped). Underlying
+ *  data is untouched; anything that doesn't fit falls back to the raw value. */
+function formatPhone(raw: string): string {
+  const digits = raw.replace(/\D/g, '')
+  const ten = digits.length === 11 && digits.startsWith('1') ? digits.slice(1) : digits
+  if (ten.length !== 10) return raw
+  return `(${ten.slice(0, 3)}) ${ten.slice(3, 6)}-${ten.slice(6)}`
+}
+
 interface Props {
   client: Client
   onUpdated?: () => void
@@ -150,9 +160,9 @@ export function CallQueueCard({ client, onUpdated, paymentDue, nextPayment, sele
               <a
                 href={`tel:${client.phone}`}
                 onClick={(e) => e.stopPropagation()}
-                className="inline-block text-sm text-muted-foreground hover:text-primary transition-colors mt-0.5"
+                className="inline-block text-xs text-muted-foreground/60 mt-0.5 pointer-events-auto md:pointer-events-none"
               >
-                📞 {client.phone}
+                {formatPhone(client.phone)}
               </a>
             )}
             <div className="flex items-center gap-1.5 flex-wrap mt-2">
