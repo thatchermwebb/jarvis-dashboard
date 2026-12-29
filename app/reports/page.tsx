@@ -9,7 +9,7 @@ import { X, ExternalLink, Users, ChevronDown, Check } from 'lucide-react'
 import { formatCurrency, parseLocalDate } from '@/lib/utils'
 import Link from 'next/link'
 import { ReportsAnalyst } from '@/components/reports/ReportsAnalyst'
-import { currentMrr, mrrAtDate } from '@/lib/analytics'
+import { currentMrr, mrrAtDate, currentActiveClients } from '@/lib/analytics'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -552,6 +552,49 @@ export default function ReportsPage() {
     return points
   }, [clients, rangeStart, rangeEnd])
 
+  // Active-client count reconstructed over time. Each real client (currently
+  // paying, or churned/paused but once paying — trials/leads excluded) has an
+  // active span from when they signed until they churned. Counting the spans
+  // that cover a given week gives the head count then. We use churned_at as the
+  // stop date (not updated_at), so follow-up notes on churned clients don't
+  // inflate recent weeks — the line ends exactly on the live count.
+  const clientLifespans = useMemo(() => {
+    const PAYING_NOW = new Set(['active_client', 'won_back', 'overdue', 'payment_issue', 'churn_risk'])
+    const STOPPED = new Set(['churned', 'paused'])
+    return clients
+      .filter(c => PAYING_NOW.has(c.stage) || STOPPED.has(c.stage))
+      .map(c => {
+        const start = parseLocalDate((c.signed_at ?? c.created_at ?? '').slice(0, 10)).getTime()
+        const endRaw = STOPPED.has(c.stage) ? (c.churned_at ?? c.updated_at ?? null) : null
+        const end = endRaw ? new Date(endRaw).getTime() : null
+        return { start, end }
+      })
+      .filter(l => !Number.isNaN(l.start))
+  }, [clients])
+
+  const activeCountAt = (ms: number) =>
+    clientLifespans.filter(l => l.start <= ms && (l.end == null || ms < l.end)).length
+
+  const clientsOverTimeData = useMemo(() => {
+    const now = new Date()
+    const end = rangeEnd ?? now
+    const start = rangeStart ?? (clients.length > 0
+      ? new Date(Math.min(...clients.filter(c => c.stage === 'active_client').map(c => new Date(c.created_at).getTime())))
+      : null)
+    if (!start) return []
+    const endMs = end.getTime()
+    const points = getWeeksInRange(start, end).map(weekStart => {
+      const weekMs = new Date(weekStart + 'T23:59:59').getTime()
+      return { date: weekStart, count: activeCountAt(Math.min(weekMs, endMs)), label: fmtWeek(weekStart) }
+    })
+    const endStr = localDateStr(end)
+    if (!points.length || points[points.length - 1].date !== endStr) {
+      points.push({ date: endStr, count: activeCountAt(endMs), label: fmtWeek(endStr) })
+    }
+    return points
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clients, clientLifespans, rangeStart, rangeEnd])
+
   // ── Click handlers ────────────────────────────────────────────────────────────
 
   function openPayments(point: any, chartTitle: string) {
@@ -870,6 +913,28 @@ export default function ReportsPage() {
               <YAxis tickFormatter={v => `$${(v/1000).toFixed(0)}k`} tick={{ fontSize: 10, fill: '#666' }} axisLine={false} tickLine={false} />
               <Tooltip content={<ChartTooltip isCurrency />} />
               <Line type="monotone" dataKey="mrr" stroke="#34d399" strokeWidth={2.5} dot={false} />
+            </LineChart>
+          </ResponsiveContainer>
+        ) : (
+          <div className="h-48 flex items-center justify-center text-muted-foreground text-sm">Not enough data for this period</div>
+        )}
+      </div>
+
+      {/* Active Clients Over Time */}
+      <div className="bg-card border border-border rounded-2xl p-5">
+        <div className="flex items-center justify-between mb-1">
+          <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Active Clients Over Time</div>
+          <div className="text-xs text-muted-foreground">Weekly · {RANGE_OPTIONS.find(r => r.value === range)?.label}</div>
+        </div>
+        <div className="text-2xl font-bold text-sky-400 mb-4">{currentActiveClients(clients)} current</div>
+        {clientsOverTimeData.length > 1 ? (
+          <ResponsiveContainer width="100%" height={220}>
+            <LineChart data={clientsOverTimeData}>
+              <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+              <XAxis dataKey="label" tick={{ fontSize: 10, fill: '#666' }} axisLine={false} tickLine={false} interval="preserveStartEnd" />
+              <YAxis allowDecimals={false} tick={{ fontSize: 10, fill: '#666' }} axisLine={false} tickLine={false} />
+              <Tooltip content={<ChartTooltip />} />
+              <Line type="monotone" dataKey="count" stroke="#38bdf8" strokeWidth={2.5} dot={false} />
             </LineChart>
           </ResponsiveContainer>
         ) : (

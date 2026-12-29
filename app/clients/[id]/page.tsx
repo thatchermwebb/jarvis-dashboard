@@ -489,19 +489,6 @@ export default function ClientWarRoom() {
             <Button size="sm" variant="outline" className="h-8 text-xs gap-1" onClick={() => setLogOpen(true)}>
               <Phone className="w-3 h-3" /> Log Call
             </Button>
-            <Button size="sm" variant="outline" className="h-8 text-xs gap-1" onClick={() => setScheduleOpen(true)}>
-              <Calendar className="w-3 h-3" /> Schedule Call
-            </Button>
-            {jarvisEnabled && (
-              <Button size="sm" variant="outline" className="h-8 text-xs gap-1" onClick={() => setJarvisOpen(true)}>
-                <Bot className="w-3 h-3" /> JARVIS
-              </Button>
-            )}
-            {(client.stage === 'free_trial' || client.stage === 'trial_ending_soon') && (
-              <Button size="sm" variant="outline" className="h-8 text-xs gap-1 border-violet-500/30 text-violet-300 hover:bg-violet-500/10" onClick={() => setBriefOpen(true)}>
-                <Star className="w-3 h-3" /> Close Brief
-              </Button>
-            )}
             {(client.stage === 'onboarding' || client.stage === 'onboarding_stage_2') && (
               <Button
                 size="sm"

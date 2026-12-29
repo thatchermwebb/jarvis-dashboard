@@ -57,6 +57,30 @@ export function mrrAtDate(clients: MrrClient[], dateMs: number): number {
   }).reduce((s, c) => s + (c.monthly_retainer ?? 0), 0)
 }
 
+/** Current count of active (paying-relationship) clients — the live head count
+ *  that the reconstructed line must end on (the direct analogue of currentMrr).
+ *  Not gated on a retainer being filled in. */
+export function currentActiveClients(clients: MrrClient[]): number {
+  return clients.filter(c => MRR_STAGES.has(c.stage)).length
+}
+
+/**
+ * Number of active (paying-relationship) clients as of a past date — the same
+ * population logic as mrrAtDate, but a head count that is NOT gated on a
+ * retainer being filled in (a client still counts if the dollar figure is
+ * blank). Uses updated_at as the stop proxy, so for the LIVE endpoint prefer
+ * currentActiveClients() (same reason mrrAtDate(now) != currentMrr()).
+ */
+export function activeClientsAtDate(clients: MrrClient[], dateMs: number): number {
+  return clients.filter(c => {
+    const everPaying = MRR_STAGES.has(c.stage) || STOPPED_STAGES.has(c.stage)
+    if (!everPaying) return false
+    if (Date.parse(signedAnchor(c) + 'T00:00:00') > dateMs) return false
+    if (STOPPED_STAGES.has(c.stage) && c.updated_at && Date.parse(c.updated_at) < dateMs) return false
+    return true
+  }).length
+}
+
 /** The date a client became a paying client: signed_at (immutable, set on the
  *  first transition to active) with created_at as fallback for older rows. */
 export function signedAnchor(c: Pick<MrrClient, 'signed_at' | 'created_at'>): string {

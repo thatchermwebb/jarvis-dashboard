@@ -146,6 +146,15 @@ export function CallQueueCard({ client, onUpdated, paymentDue, nextPayment, sele
                 {[client.business_name, client.market_location].filter(Boolean).join(' · ')}
               </div>
             )}
+            {client.phone && (
+              <a
+                href={`tel:${client.phone}`}
+                onClick={(e) => e.stopPropagation()}
+                className="inline-block text-sm text-muted-foreground hover:text-primary transition-colors mt-0.5"
+              >
+                📞 {client.phone}
+              </a>
+            )}
             <div className="flex items-center gap-1.5 flex-wrap mt-2">
               {paymentDue && (
                 <span
