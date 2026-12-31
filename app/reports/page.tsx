@@ -374,12 +374,37 @@ export default function ReportsPage() {
 
   const totalCollected = useMemo(() => paidInRange.reduce((s, p) => s + p.amount, 0), [paidInRange])
 
-  // ── Deal flow: use signed_at (set once on first conversion to active_client) ──
+  // Each client's first collected payment date.
+  const firstPaidById = useMemo(() => {
+    const first: Record<string, string> = {}
+    for (const p of payments) {
+      if ((p.status !== 'paid' && p.status !== 'paid_late') || !p.client_id || !p.paid_date) continue
+      const day = p.paid_date.slice(0, 10)
+      if (!first[p.client_id] || day < first[p.client_id]) first[p.client_id] = day
+    }
+    return first
+  }, [payments])
+
+  // ── Deal flow: everyone who signed in the window, whatever their stage today ──
+  // Active clients count on signed_at. Anyone who has since left active (churned,
+  // paused, overdue…) still counts if they reached active and paid at least once.
+  // signed_at is re-stamped when a client is re-activated, so for them we use the
+  // earlier of signed_at and first payment — the original signing. Null = never signed.
+  const signedDay = (c: Client): string | null => {
+    if (c.stage === 'active_client') return (c.signed_at ?? c.created_at).slice(0, 10)
+    const firstPaid = firstPaidById[c.id]
+    if (!c.signed_at || !firstPaid) return null
+    const signed = c.signed_at.slice(0, 10)
+    return firstPaid < signed ? firstPaid : signed
+  }
 
   const newDeals = useMemo(() =>
-    clients.filter(c => c.stage === 'active_client' && inRange(c.signed_at ?? c.created_at)),
+    clients.filter(c => {
+      const day = signedDay(c)
+      return day !== null && inRange(day)
+    }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [clients, range, rangeStart, rangeEndStr]
+    [clients, firstPaidById, range, rangeStart, rangeEndStr]
   )
 
   // Clients that were EVER active (paying) — i.e. converted past the trial. Used
@@ -494,12 +519,13 @@ export default function ReportsPage() {
   const dealFlowData = useMemo(() => {
     const byDay: Record<string, Client[]> = {}
     for (const c of newDeals) {
-      const day = (c.signed_at ?? c.created_at).slice(0, 10)
+      const day = signedDay(c)
+      if (!day) continue
       if (!byDay[day]) byDay[day] = []
       byDay[day].push(c)
     }
     const start = rangeStart ?? (newDeals.length > 0
-      ? new Date(Math.min(...newDeals.map(c => new Date(c.signed_at ?? c.created_at).getTime())))
+      ? parseLocalDate(newDeals.map(c => signedDay(c)!).sort()[0])
       : null)
     if (!start) return []
     return getDaysInRange(start, rangeEnd ?? new Date()).map(date => ({
